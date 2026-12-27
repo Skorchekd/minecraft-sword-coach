@@ -8,17 +8,17 @@ import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
@@ -82,12 +82,12 @@ public final class SwordCoach implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(NS, "panel"), this::hud);
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.fromNamespaceAndPath(NS, "copilot_crosshair"), this::copilotCrosshair);
-        LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(this::copilotWorld);
+        WorldRenderEvents.BEFORE_TRANSLUCENT.register(this::copilotWorld);
         LOG.info("Sword Coach ready; server expected on 127.0.0.1:{}", link.port);
     }
 
     private static KeyMapping key(String name, int glfw, KeyMapping.Category cat) {
-        return KeyMappingHelper.registerKeyMapping(new KeyMapping("key." + NS + "." + name, InputConstants.Type.KEYSYM, glfw, cat));
+        return KeyBindingHelper.registerKeyBinding(new KeyMapping("key." + NS + "." + name, InputConstants.Type.KEYSYM, glfw, cat));
     }
 
     private void tick(Minecraft mc) {
@@ -220,7 +220,7 @@ public final class SwordCoach implements ClientModInitializer {
         link.send(o);
     }
 
-    private void copilotWorld(LevelRenderContext ctx) {
+    private void copilotWorld(WorldRenderContext ctx) {
         Minecraft mc = Minecraft.getInstance();
         if (!copilot.on || mc.player == null) return;
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
@@ -238,7 +238,7 @@ public final class SwordCoach implements ClientModInitializer {
         return new Vec3(e.getX() - e.xo, 0.0, e.getZ() - e.zo);
     }
 
-    private void copilotCrosshair(GuiGraphicsExtractor g, DeltaTracker delta) {
+    private void copilotCrosshair(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (!copilot.on || replay.active || !watcher.fighting || watcher.target == null || mc.player == null || mc.options.hideGui) return;
         copilot.drawCrosshair(g, mc.font, mc.player, watcher.target);
@@ -249,7 +249,7 @@ public final class SwordCoach implements ClientModInitializer {
     private static final int YOU = 0xFF000000 | Replay.YOU, THEM = 0xFF000000 | Replay.THEM;
     private static final int WORSE = 0xFF000000 | Replay.WORSE, BETTER = 0xFF000000 | Replay.BETTER, REC = 0xFFE5484D, COPILOT = 0xFFA855F7;
 
-    private void hud(GuiGraphicsExtractor g, DeltaTracker delta) {
+    private void hud(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
         Font f = mc.font;
@@ -262,7 +262,7 @@ public final class SwordCoach implements ClientModInitializer {
     }
 
     /** The panel: offline notice, the latest read during a fight, the last fight's summary after it. */
-    private int panel(GuiGraphicsExtractor g, Font f) {
+    private int panel(GuiGraphics g, Font f) {
         int x = 6, y = 6, w = 236;
         List<String[]> rows = new ArrayList<>();          // text, colour
         if (!link.connected()) {
@@ -300,12 +300,12 @@ public final class SwordCoach implements ClientModInitializer {
         int h = 20 + rows.size() * 11;
         g.fill(x, y, x + w, y + h, BG);
         g.fill(x, y, x + w, y + 1, LINE);
-        g.text(f, "SWORD COACH", x + 6, y + 6, YOU, false);
+        g.drawString(f, "SWORD COACH", x + 6, y + 6, YOU, false);
         String state = link.connected() ? "live" : "offline";
-        g.text(f, state, x + w - 6 - f.width(state), y + 6, link.connected() ? YOU : FAINT, false);
+        g.drawString(f, state, x + w - 6 - f.width(state), y + 6, link.connected() ? YOU : FAINT, false);
         int yy = y + 19;
         for (String[] r : rows) {
-            g.text(f, fit(f, r[0], w - 12), x + 6, yy, Integer.parseInt(r[1]), false);
+            g.drawString(f, fit(f, r[0], w - 12), x + 6, yy, Integer.parseInt(r[1]), false);
             yy += 11;
         }
         return y + h;
@@ -320,16 +320,16 @@ public final class SwordCoach implements ClientModInitializer {
         return r.get("name").getAsString() + (r.get("p").getAsDouble() < 0.45 ? "?" : "");
     }
 
-    private void recordStrip(GuiGraphicsExtractor g, Font f, int x, int y, int w) {
+    private void recordStrip(GuiGraphics g, Font f, int x, int y, int w) {
         int h = 30;
         g.fill(x, y, x + w, y + h, BG);
         g.fill(x, y, x + 3, y + h, REC);
-        g.text(f, "● REC", x + 9, y + 6, REC, false);
-        g.text(f, fit(f, record.label(), w - 60), x + 48, y + 6, TEXT, false);
-        g.text(f, fit(f, "[ ] technique   U stop", w - 15), x + 9, y + 18, FAINT, false);
+        g.drawString(f, "● REC", x + 9, y + 6, REC, false);
+        g.drawString(f, fit(f, record.label(), w - 60), x + 48, y + 6, TEXT, false);
+        g.drawString(f, fit(f, "[ ] technique   U stop", w - 15), x + 9, y + 18, FAINT, false);
     }
 
-    private void card(GuiGraphicsExtractor g, Font f, Minecraft mc) {
+    private void card(GuiGraphics g, Font f, Minecraft mc) {
         int sw = mc.getWindow().getGuiScaledWidth();
         int w = Math.min(sw - 20, 470);
         int x = (sw - w) / 2, y = 8;
@@ -338,14 +338,14 @@ public final class SwordCoach implements ClientModInitializer {
         int h = 18 + 11 * replay.lines.length + (counter != null ? 11 : 0) + (hp != null ? 14 : 0) + 14 + 22;
         g.fill(x, y, x + w, y + h, BG);
         g.fill(x, y, x + 3, y + h, YOU);
-        g.text(f, fit(f, replay.title, w - 14), x + 9, y + 6, TEXT, false);
+        g.drawString(f, fit(f, replay.title, w - 14), x + 9, y + 6, TEXT, false);
         int yy = y + 19;
         for (String line : replay.lines) {
-            g.text(f, fit(f, line == null ? "" : line, w - 14), x + 9, yy, TEXT, false);
+            g.drawString(f, fit(f, line == null ? "" : line, w - 14), x + 9, yy, TEXT, false);
             yy += 11;
         }
         if (counter != null) {
-            g.text(f, fit(f, counter, w - 14), x + 9, yy, copilot.counterLineColor(COPILOT), false);
+            g.drawString(f, fit(f, counter, w - 14), x + 9, yy, copilot.counterLineColor(COPILOT), false);
             yy += 11;
         }
         if (hp != null) {
@@ -367,23 +367,23 @@ public final class SwordCoach implements ClientModInitializer {
         int px = tx + (int) Math.round(tw * replay.progress());
         g.fill(px, yy + 1, px + 1, yy + 11, TEXT);
         yy += 14;
-        g.text(f, fit(f, "■ You    ■ Them", w - 14), x + 9, yy + 2, FAINT, false);
-        g.text(f, fit(f, replay.controls(), w - 14), x + 9, yy + 13, FAINT, false);
+        g.drawString(f, fit(f, "■ You    ■ Them", w - 14), x + 9, yy + 2, FAINT, false);
+        g.drawString(f, fit(f, replay.controls(), w - 14), x + 9, yy + 13, FAINT, false);
     }
 
     /** One player's health on the replay card: name, a bar filling with it (red under a third), and the number (~ where it is worked out
      * from your hits because the server hid it). */
-    private static void healthBar(GuiGraphicsExtractor g, Font f, int x, int y, int w, String who, float hp, boolean estimated, int color) {
+    private static void healthBar(GuiGraphics g, Font f, int x, int y, int w, String who, float hp, boolean estimated, int color) {
         String num = String.format(Locale.ROOT, "%s%.1f \u2764", estimated ? "~" : "", hp);
         int lw = f.width(who) + 4, nw = f.width(num) + 4, bw = Math.max(10, w - lw - nw);
-        g.text(f, who, x, y, color, false);
+        g.drawString(f, who, x, y, color, false);
         int bx = x + lw;
         g.fill(bx, y + 1, bx + bw, y + 8, 0xFF2A323B);
         float frac = Math.max(0f, Math.min(1f, hp / 20f));
         int fillColor = hp < 6.5f ? 0xFFFF5C5C : hp < 12.5f ? 0xFFFFD23F : 0xFF4ADE80;
         g.fill(bx, y + 1, bx + Math.round(bw * frac), y + 8, fillColor);
         for (int k = 1; k < 10; k++) g.fill(bx + bw * k / 10, y + 1, bx + bw * k / 10 + 1, y + 8, 0x66101418);
-        g.text(f, num, bx + bw + 4, y, estimated ? 0xFFFFD23F : TEXT, false);
+        g.drawString(f, num, bx + bw + 4, y, estimated ? 0xFFFFD23F : TEXT, false);
     }
 
     static String fit(Font f, String s, int w) {

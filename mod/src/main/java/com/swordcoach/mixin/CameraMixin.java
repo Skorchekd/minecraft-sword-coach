@@ -6,6 +6,8 @@ package com.swordcoach.mixin;
 import com.swordcoach.Dummy;
 import com.swordcoach.ReplayCamera;
 import net.minecraft.client.Camera;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -28,8 +30,8 @@ public abstract class CameraMixin {
     @Shadow
     protected abstract void move(float forwards, float up, float left);
 
-    @Inject(method = "alignWithEntity", at = @At("TAIL"))
-    private void swordcoach$replayEyes(float partialTick, CallbackInfo ci) {
+    @Inject(method = "setup", at = @At("TAIL"))
+    private void swordcoach$replayEyes(Level area, Entity focusedEntity, boolean thirdPerson, boolean inverseView, float partialTick, CallbackInfo ci) {
         Dummy e = ReplayCamera.eye;
         if (e == null || e.isRemoved()) return;
         setRotation(e.getViewYRot(partialTick), e.getViewXRot(partialTick));

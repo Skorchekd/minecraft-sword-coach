@@ -4,7 +4,7 @@
 
 > **Running a server?** We offer the model server side, to analyse your players, auto tier test them, show them how to improve, and more, for sword and other gamemodes too. For that, a commercial licence and a superior model, [contact us on Discord](https://discord.gg/CqFT4vXD8J). Other gamemode inquiries and AI requests are welcome there too.
 
-A Minecraft (26.1.2, Fabric) sword PvP coach that runs entirely on your computer:
+A Minecraft (1.21.11, Fabric) sword PvP coach that runs entirely on your computer:
 
 - **the mod** watches your sword fights from your own client and streams them to
 - **the Sword Coach server** on your PC, which reads which technique each of you used in every exchange (0.6 s),
@@ -26,7 +26,7 @@ Sword Coach is made by **MCA - Minecraft Combat AI**. See what else we have buil
 1. **Launch AI Server.bat**: the first run installs what it needs (Python 3.12 with winget if you have no Python, then
    a private environment in `server\.venv`), then starts the server and opens the review page
    (http://127.0.0.1:47320/). Leave its window open while you play; close it to stop.
-2. **Build The Mod.bat**: builds the mod (installs a Java 25 JDK with winget if needed) and puts the `swordcoach-*.jar`
+2. **Build The Mod.bat**: builds the mod (installs a Java 21 JDK with winget if needed) and puts the `swordcoach-*.jar`
    next to the batch file. Put it in your Minecraft `mods` folder together with [Fabric API](https://modrinth.com/mod/fabric-api).
    Updating: take the old `swordcoach-*.jar` out of `mods` first (two copies stop the game from starting).
 3. Start Minecraft. The panel in the top left says **live** once the mod has found the server.

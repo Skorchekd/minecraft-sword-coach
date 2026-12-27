@@ -7,10 +7,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -132,7 +132,7 @@ final class Copilot {
     }
 
     /** World guides, flat on the ground around the opponent, where you are already looking, so they stay in view at any FOV. */
-    void drawWorld(LevelRenderContext ctx, Vec3 me, Vec3 themNow, Vec3 theirStep, float theirYaw) {
+    void drawWorld(WorldRenderContext ctx, Vec3 me, Vec3 themNow, Vec3 theirStep, float theirYaw) {
         Minecraft mc = Minecraft.getInstance();
         Vec3 cam = mc.gameRenderer.getMainCamera().position();
         long now = System.currentTimeMillis();
@@ -147,11 +147,11 @@ final class Copilot {
         double ground = Math.min(me.y, them.y);
         groundY = Double.isNaN(groundY) || ground < groundY ? ground : groundY + (ground - groundY) * Math.min(1.0, dt * 2.0);
         yawShown = Double.isNaN(yawShown) ? theirYaw : yawShown + wrap(theirYaw - yawShown) * Math.min(1.0, dt * 18.0);
-        PoseStack ps = ctx.poseStack();
+        PoseStack ps = ctx.matrices();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
         Matrix4f m = ps.last().pose();
-        MultiBufferSource.BufferSource src = ctx.bufferSource();
+        MultiBufferSource src = ctx.consumers();
         RenderType type = RenderTypes.debugQuads();
         VertexConsumer vc = src.getBuffer(type);
         double y = groundY + 0.06;
@@ -165,7 +165,6 @@ final class Copilot {
         cone(vc, m, themNow, y, (float) yawShown, danger ? 0.34 + 0.16 * pulse : seen ? 0.26 : 0.16);
         ring(vc, m, themNow, y + 0.03, THEIR_REACH, 0.05, VIOLET, danger ? 0.85 : 0.5);
         ring(vc, m, themNow, y + 0.015, THEIR_REACH, 0.34, VIOLET, danger ? 0.2 : 0.09);
-        src.endBatch(type);
         ps.popPose();
     }
 
@@ -223,7 +222,7 @@ final class Copilot {
      * The crosshair: a ring that fills as your charge builds, brightens when you are in reach, and pulses white when you are on them, in reach
      * and charged. Under it, their move, your answer and the counter.
      */
-    void drawCrosshair(GuiGraphicsExtractor g, Font f, AbstractClientPlayer me, Entity target) {
+    void drawCrosshair(GuiGraphics g, Font f, AbstractClientPlayer me, Entity target) {
         Minecraft mc = Minecraft.getInstance();
         int cx = mc.getWindow().getGuiScaledWidth() / 2, cy = mc.getWindow().getGuiScaledHeight() / 2;
         float charge = me.getAttackStrengthScale(0.5f);
@@ -246,7 +245,7 @@ final class Copilot {
         drawHealth(g, f, cx + 13, cy - 4);
         if (heldBack) {
             String s = "Copilot quiet this fight";
-            g.text(f, s, cx - f.width(s) / 2, cy + 40, argb(170, LILAC), true);
+            g.drawString(f, s, cx - f.width(s) / 2, cy + 40, argb(170, LILAC), true);
             return;
         }
         drawCounter(g, f, cx, cy + 40);
@@ -256,12 +255,12 @@ final class Copilot {
      * Their move; then your answer, green when it was the right one, red when it was not, followed by the counter in gold (pulsing as it
      * arrives) and how to do it. Fades out if no new read comes.
      */
-    private void drawCounter(GuiGraphicsExtractor g, Font f, int cx, int y) {
+    private void drawCounter(GuiGraphics g, Font f, int cx, int y) {
         long age = System.currentTimeMillis() - counterAt;
         if (!counterFresh()) return;
         double fade = age < COUNTER_MS - COUNTER_FADE ? 1.0 : (COUNTER_MS - age) / (double) COUNTER_FADE;
         String them = "vs " + counterThem + (counterTimes >= 2 ? "  x" + counterTimes : "");
-        g.text(f, them, cx - f.width(them) / 2, y, argb((int) (190 * fade), LILAC), true);
+        g.drawString(f, them, cx - f.width(them) / 2, y, argb((int) (190 * fade), LILAC), true);
         boolean suggest = counterName != null && !"right".equals(counterVerdict);
         String you = counterYou == null ? null : counterYou;
         String arrow = suggest ? (you != null ? "  ->  " : "->  ") : null;
@@ -270,27 +269,27 @@ final class Copilot {
         int x = cx - w / 2, line = y + 11;
         if (you != null) {
             int c = "right".equals(counterVerdict) ? RIGHT : "wrong".equals(counterVerdict) ? WRONG : WHITE;
-            g.text(f, you, x, line, argb((int) (255 * fade), c), true);
+            g.drawString(f, you, x, line, argb((int) (255 * fade), c), true);
             x += f.width(you);
         }
         if (suggest) {
             // The counter catches the eye: bright gold, flashing for a moment when it arrives.
             double flash = age < COUNTER_FLASH ? 0.65 + 0.35 * Math.abs(Math.sin(age / 1000.0 * Math.PI * 5)) : 1.0;
-            g.text(f, arrow, x, line, argb((int) (230 * fade), WHITE), true);
+            g.drawString(f, arrow, x, line, argb((int) (230 * fade), WHITE), true);
             x += f.width(arrow);
-            g.text(f, counterName, x, line, argb((int) (255 * fade * flash), COUNTER), true);
+            g.drawString(f, counterName, x, line, argb((int) (255 * fade * flash), COUNTER), true);
             if (counterHow != null && !counterHow.isEmpty())
-                g.text(f, counterHow, cx - f.width(counterHow) / 2, line + 11, argb((int) (215 * fade), COUNTER), true);
+                g.drawString(f, counterHow, cx - f.width(counterHow) / 2, line + 11, argb((int) (215 * fade), COUNTER), true);
         }
     }
 
     /** Their worked-out health beside the crosshair, coloured by how low it is: green above 12, gold to 6, red under. */
-    private void drawHealth(GuiGraphicsExtractor g, Font f, int x, int y) {
+    private void drawHealth(GuiGraphics g, Font f, int x, int y) {
         if (Float.isNaN(hpGuess) || System.currentTimeMillis() - hpAt >= HP_MS) return;
         String num = String.format(java.util.Locale.ROOT, "~%.1f", hpGuess);
         int c = hpGuess > 12f ? RIGHT : hpGuess >= 6f ? COUNTER : WRONG;
-        g.text(f, num, x, y, argb(240, c), true);
-        g.text(f, " \u2764", x + f.width(num), y, argb(240, WRONG), true);
+        g.drawString(f, num, x, y, argb(240, c), true);
+        g.drawString(f, " \u2764", x + f.width(num), y, argb(240, WRONG), true);
     }
 
     private static int argb(int a, int rgb) {

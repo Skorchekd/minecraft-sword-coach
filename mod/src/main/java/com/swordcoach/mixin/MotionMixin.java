@@ -19,6 +19,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MotionMixin {
     @Inject(method = "handleSetEntityMotion", at = @At("TAIL"))
     private void swordcoach$motion(ClientboundSetEntityMotionPacket packet, CallbackInfo ci) {
-        Knockback.seen(packet.id(), packet.movement());
+        Knockback.seen(packet.getId(), packet.getMovement());
     }
 }

@@ -6,7 +6,7 @@ package com.swordcoach;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -117,21 +117,21 @@ final class FightsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        super.extractRenderState(g, mouseX, mouseY, a);
-        g.centeredText(font, title.getString(), width / 2, 14, 0xFFFFFFFF);
+    public void render(GuiGraphics g, int mouseX, int mouseY, float a) {
+        super.render(g, mouseX, mouseY, a);
+        g.drawCenteredString(font, title.getString(), width / 2, 14, 0xFFFFFFFF);
         int n = fights == null ? 0 : fights.size(), rows = rows();
         String sub = message != null ? message
                 : waiting != null ? "Loading the fight..."
                 : fights == null ? "Reading your fights..."
                 : n == 0 ? "No saved fights yet: fight someone with a sword first"
                 : String.format(Locale.ROOT, "Click one to replay it here · page %d of %d", page + 1, (n - 1) / rows + 1);
-        g.centeredText(font, sub, width / 2, 28, 0xFF93A0AC);
+        g.drawCenteredString(font, sub, width / 2, 28, 0xFF93A0AC);
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        extractTransparentBackground(g);
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float a) {
+        renderTransparentBackground(g);
     }
 
     @Override
